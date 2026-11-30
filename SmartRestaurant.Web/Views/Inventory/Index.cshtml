@@ -62,13 +62,26 @@
             </p>
         </div>
 
-        <a asp-controller="@controllerName"
-           asp-action="Create"
-           class="inv-primary-button">
+        <div class="d-flex flex-wrap gap-2">
+            <a asp-controller="@controllerName"
+               asp-action="Movement"
+               class="inv-secondary-button">
+                Registrar movimiento
+            </a>
 
-            <span aria-hidden="true">+</span>
-            Nuevo insumo
-        </a>
+            <a asp-controller="@controllerName"
+               asp-action="History"
+               class="inv-secondary-button">
+                Historial
+            </a>
+
+            <a asp-controller="@controllerName"
+               asp-action="Create"
+               class="inv-primary-button">
+                <span aria-hidden="true">+</span>
+                Nuevo insumo
+            </a>
+        </div>
 
     </header>
 

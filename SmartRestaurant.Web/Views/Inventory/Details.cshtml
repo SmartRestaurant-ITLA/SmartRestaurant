@@ -358,6 +358,20 @@
             Editar insumo
         </a>
 
+        <a asp-controller="@controllerName"
+           asp-action="Movement"
+           asp-route-id="@Model.Id"
+           class="inv-secondary-button">
+            Registrar movimiento
+        </a>
+
+        <a asp-controller="@controllerName"
+           asp-action="History"
+           asp-route-inventoryItemId="@Model.Id"
+           class="inv-secondary-button">
+            Historial de movimientos
+        </a>
+
     </div>
 
 </section>
