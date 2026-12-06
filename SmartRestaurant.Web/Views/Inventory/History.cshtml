@@ -62,12 +62,18 @@
             </p>
         </div>
 
-        <a asp-action="Movement"
-           asp-route-id="@selectedItemId"
-           class="inv-primary-button">
-            <span aria-hidden="true">+</span>
-            Registrar movimiento
-        </a>
+        <div class="d-flex gap-2">
+            <a asp-action="Recipes" class="inv-secondary-button">
+                Insumos por producto
+            </a>
+
+            <a asp-action="Movement"
+               asp-route-id="@selectedItemId"
+               class="inv-primary-button">
+                <span aria-hidden="true">+</span>
+                Registrar movimiento
+            </a>
+        </div>
 
     </header>
 

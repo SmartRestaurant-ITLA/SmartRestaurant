@@ -25,6 +25,10 @@ public class OrderService : IOrderService
     private readonly IValidator<AddOrderItemDto> _addItemValidator;
     private readonly IValidator<UpdateOrderItemDto> _updateItemValidator;
 
+    // Integración con inventario (Alex): descuenta insumos según la receta de cada producto.
+    // Es opcional para no romper las pruebas que construyen OrderService sin inventario.
+    private readonly IInventoryConsumptionService? _inventoryConsumption;
+
     /*Cambio 3: constructor
     Descripción: 
     recibe los dos validadores por inyección de dependencias. AddValidatorsFromAssembly ya los registró, así que no hay que tocar el DI.*/
@@ -36,8 +40,10 @@ public class OrderService : IOrderService
      IValidator<CreateOrderDto> createValidator,
      IValidator<OrderStatus> statusValidator,
      IValidator<AddOrderItemDto> addItemValidator,
-     IValidator<UpdateOrderItemDto> updateItemValidator)
+     IValidator<UpdateOrderItemDto> updateItemValidator,
+     IInventoryConsumptionService? inventoryConsumption = null)
     {
+        _inventoryConsumption = inventoryConsumption;
         _orderRepository = orderRepository;
         _productRepository = productRepository;
         _reservationRepository = reservationRepository;
@@ -141,7 +147,20 @@ public class OrderService : IOrderService
             return false;
         }
 
+        var previousStatus = order.Status;
         order.ChangeStatus(status);
+
+        // Inventario: al pasar a preparación se descuentan los insumos (si falta stock, lanza
+        // ValidationException y el pedido no cambia de estado); si se cancela un pedido que ya
+        // estaba en preparación, los insumos se devuelven.
+        if (_inventoryConsumption is not null)
+        {
+            if (status == OrderStatus.InPreparation)
+                await _inventoryConsumption.ConsumeForOrderAsync(order.Id, order.Details, ct);
+            else if (status == OrderStatus.Cancelled && previousStatus == OrderStatus.InPreparation)
+                await _inventoryConsumption.ReturnForOrderAsync(order.Id, order.Details, ct);
+        }
+
         await _orderRepository.UpdateAsync(order, ct);
         return true;
     }

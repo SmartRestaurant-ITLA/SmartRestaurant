@@ -1,0 +1,272 @@
+@model SmartRestaurant.Application.DTOs.Inventory.AddProductIngredientDto
+@using SmartRestaurant.Application.DTOs.Inventory
+@using SmartRestaurant.Application.DTOs.Products
+@using SmartRestaurant.Domain.Enums
+
+@*
+    Insumos por producto (receta): qué insumos usa cada producto y cuánto por unidad.
+    Con esta información el inventario puede descontar stock cuando se preparan pedidos.
+    Usa el mismo estilo de las vistas de inventario.
+*@
+
+@{
+    ViewData["Title"] = "Insumos por producto";
+
+    var products = ViewData["Products"] as IReadOnlyList<ProductDto> ?? new List<ProductDto>();
+    var items = ViewData["Items"] as IReadOnlyList<InventoryItemDto> ?? new List<InventoryItemDto>();
+    var product = ViewData["Product"] as ProductDto;
+    var ingredients = ViewData["Ingredients"] as IReadOnlyList<ProductIngredientDto> ?? new List<ProductIngredientDto>();
+
+    var success = TempData["Success"] as string;
+    var error = TempData["Error"] as string;
+
+    var units = Html.GetEnumSelectList<UnitOfMeasure>().ToList();
+
+    string UnitLabel(UnitOfMeasure unit) =>
+        units.FirstOrDefault(u => u.Value == ((int)unit).ToString())?.Text
+        ?? unit.ToString();
+
+    // Los insumos que ya están en la receta no se ofrecen otra vez
+    var usedItemIds = ingredients.Select(i => i.InventoryItemId).ToHashSet();
+    var availableItems = items.Where(i => !usedItemIds.Contains(i.Id)).ToList();
+}
+
+<link rel="stylesheet" href="~/css/inventory.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/inventory-pages.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/inventory-list.css" asp-append-version="true" />
+
+<section class="inv-page inv-list-page">
+
+    <div class="inv-breadcrumb">
+        SMARTRESTAURANT / INVENTARIO / INSUMOS POR PRODUCTO
+    </div>
+
+    <header class="inv-list-header">
+
+        <div>
+            <span class="inv-overline">
+                INTEGRACIÓN CON PRODUCTOS
+            </span>
+
+            <h1>Insumos por producto</h1>
+
+            <p>
+                Define qué insumos usa cada producto. Cuando un pedido pasa a
+                preparación, el stock de estos insumos se descuenta automáticamente.
+            </p>
+        </div>
+
+        <a asp-action="Index" class="inv-secondary-button">
+            Volver al inventario
+        </a>
+
+    </header>
+
+    <!-- MENSAJES -->
+
+    @if (!string.IsNullOrWhiteSpace(success))
+    {
+        <div class="inv-notice" role="status">
+            <span class="inv-notice-check">✓</span>
+            <div>
+                <strong>Operación realizada</strong>
+                <p>@success</p>
+            </div>
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(error))
+    {
+        <div class="alert alert-danger inv-form-error" role="alert">
+            @error
+        </div>
+    }
+
+    <!-- 01: ELEGIR PRODUCTO -->
+
+    <div class="inv-panel">
+
+        <div class="inv-panel-head">
+            <span class="inv-section-number">01</span>
+            <div>
+                <h2>Producto</h2>
+                <p>Elige el producto cuya receta quieres ver o editar.</p>
+            </div>
+        </div>
+
+        <div class="inv-panel-body">
+            @if (products.Count == 0)
+            {
+                <div class="inv-info">
+                    <span class="inv-info-symbol">i</span>
+                    <p>No hay productos registrados todavía.</p>
+                </div>
+            }
+            else
+            {
+                <form asp-action="Recipes" method="get" class="row g-3 align-items-end">
+                    <div class="col-md-8">
+                        <label for="recipeProduct" class="inv-label">Producto</label>
+                        <select id="recipeProduct" name="productId" class="form-select inv-input"
+                                onchange="this.form.submit()">
+                            <option value="">Seleccionar producto</option>
+                            @foreach (var p in products)
+                            {
+                                <option value="@p.Id" selected="@(product?.Id == p.Id)">
+                                    @p.Name@(p.IsActive ? "" : " (inactivo)")
+                                </option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <button type="submit" class="inv-primary-button">Ver receta</button>
+                    </div>
+                </form>
+            }
+        </div>
+    </div>
+
+    @if (product is not null)
+    {
+        <!-- 02: RECETA ACTUAL -->
+
+        <div class="inv-l-panel">
+
+            <div class="inv-l-panel-header">
+                <div>
+                    <h2>Receta de @product.Name</h2>
+                    <p>Cantidad de cada insumo que se usa por <strong>una</strong> unidad del producto.</p>
+                </div>
+                <span class="inv-l-count">@ingredients.Count insumos</span>
+            </div>
+
+            @if (ingredients.Count == 0)
+            {
+                <div class="inv-l-empty">
+                    <span class="inv-l-empty-icon" aria-hidden="true">▣</span>
+                    <h3>Este producto no tiene insumos asignados</h3>
+                    <p>
+                        Mientras no tenga receta, venderlo no descuenta stock.
+                        Agrega sus insumos abajo.
+                    </p>
+                </div>
+            }
+            else
+            {
+                <div class="inv-l-table-wrap">
+                    <table class="inv-l-table">
+                        <thead>
+                            <tr>
+                                <th>Insumo</th>
+                                <th>Cantidad por unidad</th>
+                                <th>Stock actual</th>
+                                <th>Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var ing in ingredients)
+                            {
+                                var unit = UnitLabel(ing.Unit);
+
+                                <tr>
+                                    <td>
+                                        <div class="inv-l-product">
+                                            <div>
+                                                <strong>
+                                                    <a asp-action="Details" asp-route-id="@ing.InventoryItemId">@ing.InventoryItemName</a>
+                                                </strong>
+                                                @if (!ing.IsInventoryItemActive)
+                                                {
+                                                    <small><span class="inv-status-badge inv-status-inactive">Inactivo</span></small>
+                                                }
+                                            </div>
+                                        </div>
+                                    </td>
+
+                                    <td>
+                                        <form asp-action="UpdateIngredient" method="post" class="d-flex gap-2 align-items-center">
+                                            <input type="hidden" name="id" value="@ing.Id" />
+                                            <input type="hidden" name="productId" value="@product.Id" />
+                                            <input type="number" name="quantity" value="@ing.Quantity.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)"
+                                                   min="0.001" step="0.001" required
+                                                   class="form-control inv-input" style="max-width:130px" />
+                                            <small>@unit</small>
+                                            <button type="submit" class="inv-secondary-button">Guardar</button>
+                                        </form>
+                                    </td>
+
+                                    <td>
+                                        <div class="inv-l-quantity">
+                                            <strong>@ing.CurrentStock.ToString("N2")</strong>
+                                            <span>@unit</span>
+                                        </div>
+                                    </td>
+
+                                    <td>
+                                        <form asp-action="RemoveIngredient" method="post"
+                                              onsubmit="return confirm('¿Quitar @ing.InventoryItemName de la receta?');">
+                                            <input type="hidden" name="id" value="@ing.Id" />
+                                            <input type="hidden" name="productId" value="@product.Id" />
+                                            <button type="submit" class="inv-secondary-button">Quitar</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+
+        <!-- 03: AGREGAR INSUMO -->
+
+        <div class="inv-panel mt-4">
+
+            <div class="inv-panel-head">
+                <span class="inv-section-number">02</span>
+                <div>
+                    <h2>Agregar insumo</h2>
+                    <p>Solo se muestran insumos activos que aún no están en la receta.</p>
+                </div>
+            </div>
+
+            <div class="inv-panel-body">
+                @if (availableItems.Count == 0)
+                {
+                    <div class="inv-info">
+                        <span class="inv-info-symbol">i</span>
+                        <p>No quedan insumos activos para agregar.</p>
+                    </div>
+                }
+                else
+                {
+                    <form asp-action="AddIngredient" method="post" class="row g-3 align-items-end">
+                        <input asp-for="ProductId" type="hidden" />
+
+                        <div class="col-md-6">
+                            <label asp-for="InventoryItemId" class="inv-label"></label>
+                            <select asp-for="InventoryItemId" class="form-select inv-input" required>
+                                <option value="">Seleccionar insumo</option>
+                                @foreach (var item in availableItems)
+                                {
+                                    <option value="@item.Id">@item.Name (@UnitLabel(item.Unit))</option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="col-md-3">
+                            <label asp-for="Quantity" class="inv-label"></label>
+                            <input asp-for="Quantity" type="number" min="0.001" step="0.001"
+                                   value="" required class="form-control inv-input" placeholder="Ej. 0.200" />
+                        </div>
+
+                        <div class="col-md-3">
+                            <button type="submit" class="inv-primary-button">Agregar</button>
+                        </div>
+                    </form>
+                }
+            </div>
+        </div>
+    }
+
+</section>
