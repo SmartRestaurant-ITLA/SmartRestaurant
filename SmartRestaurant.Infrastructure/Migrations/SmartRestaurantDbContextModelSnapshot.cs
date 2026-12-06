@@ -142,6 +142,7 @@ namespace SmartRestaurant.Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("SmartRestaurant.Domain.Entities.Invoice", b =>
+            modelBuilder.Entity("SmartRestaurant.Domain.Entities.InventoryMovement", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -219,6 +220,41 @@ namespace SmartRestaurant.Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_InvoiceDetails_UnitPrice", "[UnitPrice] > 0");
                         });
+                    b.Property<int>("InventoryItemId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("MovementDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Observation")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<decimal>("StockAfter")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("decimal(18,3)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InventoryItemId", "MovementDate");
+
+                    b.ToTable("InventoryMovements", (string)null);
                 });
 
             modelBuilder.Entity("SmartRestaurant.Domain.Entities.Order", b =>
@@ -440,6 +476,15 @@ namespace SmartRestaurant.Infrastructure.Migrations
                         .HasForeignKey("InvoiceId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+            modelBuilder.Entity("SmartRestaurant.Domain.Entities.InventoryMovement", b =>
+                {
+                    b.HasOne("SmartRestaurant.Domain.Entities.InventoryItem", "InventoryItem")
+                        .WithMany()
+                        .HasForeignKey("InventoryItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("InventoryItem");
                 });
 
             modelBuilder.Entity("SmartRestaurant.Domain.Entities.Order", b =>
