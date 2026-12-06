@@ -1,131 +1,314 @@
-﻿@model SmartRestaurant.Web.Models.DashboardViewModel
+@model SmartRestaurant.Web.Models.DashboardViewModel
+@using SmartRestaurant.Web.Models
+@using System.Text.Json
+@using System.Globalization
+
 @{
-    ViewData["Title"] = "Dashboard";
+    ViewData["Title"] = "Dashboard de Operaciones";
+    Layout = "~/Views/Dashboard/_DashboardLayout.cshtml";
     var inv = Model.Inventory;
     var sales = Model.Sales;
+    var ops = ViewData["Operations"] as DashboardOperationsViewModel
+        ?? new DashboardOperationsViewModel();
+    var culture = CultureInfo.GetCultureInfo("es-DO");
+    var authenticated = User.Identity?.IsAuthenticated == true;
+    bool Can(params string[] roles) => !authenticated ||
+        User.IsInRole("Administrador") || roles.Any(role => User.IsInRole(role));
+    bool CanSeeDetails(params string[] roles) => authenticated &&
+        (User.IsInRole("Administrador") || roles.Any(role => User.IsInRole(role)));
+
+    var active = ops.Tables?.Count(t => t.State != DashboardTableState.Inactive) ?? 0;
+    var occupied = ops.Tables?.Count(t => t.State == DashboardTableState.Occupied) ?? 0;
+    var available = ops.Tables?.Count(t => t.State == DashboardTableState.Available) ?? 0;
+    var reserved = ops.Tables?.Count(t => t.State == DashboardTableState.Reserved) ?? 0;
+    var inactive = ops.Tables?.Count(t => t.State == DashboardTableState.Inactive) ?? 0;
+    var occupancy = active > 0 ? (int)Math.Round(occupied * 100.0 / active) : 0;
+
+    string TableLabel(DashboardTableState state) => state switch
+    {
+        DashboardTableState.Available => "Disponible",
+        DashboardTableState.Occupied => "Ocupada",
+        DashboardTableState.Reserved => "Reservada",
+        _ => "Inactiva"
+    };
+    string StatusClass(string status) => status.ToLowerInvariant() switch
+    {
+        "confirmada" or "completado" or "completada" or "entregado" or "listo" or "servido" => "green",
+        "cancelada" or "cancelado" => "red",
+        "pendiente" or "en preparación" => "amber",
+        _ => "blue"
+    };
+
+    var kpis = new[]
+    {
+        (Title: ops.TodayRevenue.HasValue ? "Ventas del día" : "Unidades vendidas hoy",
+         Value: ops.TodayRevenue.HasValue ? "RD$ " + ops.TodayRevenue.Value.ToString("N2", culture) : sales.TodayUnits.ToString("N0", culture),
+         Description: $"{sales.TodayProductsCount} productos distintos", Icon: "chart", Tone: "blue"),
+        (Title: "Pedidos hoy", Value: ops.TodayOrders?.ToString("N0", culture) ?? "—",
+         Description: ops.TodayOrders.HasValue ? "Pedidos registrados" : "Sin datos disponibles", Icon: "orders", Tone: "teal"),
+        (Title: "Reservas hoy", Value: ops.TodayReservations?.ToString("N0", culture) ?? "—",
+         Description: ops.TodayReservations.HasValue ? "Reservas registradas" : "Sin datos disponibles", Icon: "calendar", Tone: "purple"),
+        (Title: "Ocupación de mesas", Value: ops.Tables != null && active > 0 ? occupancy + "%" : "—",
+         Description: ops.Tables != null ? $"{occupied} de {active} mesas activas" : "Sin datos disponibles", Icon: "table", Tone: "teal")
+    };
+    var quickActions = new[]
+    {
+        (Controller: "Reservations", Action: "Create", Label: "Nueva reserva", Icon: "calendar", Tone: "blue", Visible: Can("Mesero")),
+        (Controller: "Orders", Action: "Create", Label: "Nuevo pedido", Icon: "orders", Tone: "teal", Visible: Can("Mesero", "Cajero")),
+        (Controller: "Inventory", Action: "Create", Label: "Registrar insumo", Icon: "box", Tone: "purple", Visible: Can()),
+        (Controller: "Sales", Action: "Create", Label: "Registrar venta", Icon: "chart", Tone: "blue", Visible: Can("Cajero")),
+        (Controller: "Tables", Action: "Index", Label: "Gestionar mesas", Icon: "table", Tone: "teal", Visible: Can("Mesero"))
+    };
 }
 
-<div class="mb-4">
-    <h1 class="h3 mb-0">Dashboard</h1>
-    <small class="text-muted">Actualizado: @Model.GeneratedAt.ToString("dd/MM/yyyy HH:mm")</small>
-</div>
+<section class="db-page">
+    <header class="db-page-header">
+        <div>
+            <div class="db-title">
+                <svg class="db-icon"><use href="#db-chart"></use></svg>
+                <h1>Dashboard de Operaciones</h1>
+            </div>
+            <p>Bienvenido al resumen general del restaurante.</p>
+        </div>
+        <div class="db-date">
+            <svg class="db-icon"><use href="#db-calendar"></use></svg>
+            @Model.GeneratedAt.ToString("dddd, dd MMMM yyyy", culture)
+        </div>
+    </header>
 
-<h2 class="h5 mb-3">Inventario</h2>
-<div class="row g-3 mb-4">
-    <div class="col-6 col-lg-3">
-        <div class="card h-100"><div class="card-body">
-            <div class="text-muted small">Insumos activos</div>
-            <div class="display-6">@inv.TotalItems</div>
-        </div></div>
+    <div class="db-kpis">
+        @foreach (var kpi in kpis)
+        {
+            <article class="db-kpi db-tone-@kpi.Tone">
+                <div class="db-kpi-icon"><svg class="db-icon"><use href="@($"#db-{kpi.Icon}")"></use></svg></div>
+                <div class="db-kpi-content">
+                    <span>@kpi.Title</span><strong>@kpi.Value</strong><small>@kpi.Description</small>
+                </div>
+                @if (kpi.Icon == "table" && ops.Tables != null && active > 0)
+                {
+                    <div class="db-ring" style="--progress: @(occupancy)%" aria-hidden="true"></div>
+                }
+            </article>
+        }
     </div>
-    <div class="col-6 col-lg-3">
-        <div class="card h-100"><div class="card-body">
-            <div class="text-muted small">Stock bajo</div>
-            <div class="display-6 @(inv.LowStockCount > 0 ? "text-warning" : "")">@inv.LowStockCount</div>
-        </div></div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="card h-100"><div class="card-body">
-            <div class="text-muted small">Por vencer (3 d&iacute;as)</div>
-            <div class="display-6 @(inv.NearExpirationCount > 0 ? "text-warning" : "")">@inv.NearExpirationCount</div>
-        </div></div>
-    </div>
-    <div class="col-6 col-lg-3">
-        <div class="card h-100"><div class="card-body">
-            <div class="text-muted small">Vencidos</div>
-            <div class="display-6 @(inv.ExpiredCount > 0 ? "text-danger" : "")">@inv.ExpiredCount</div>
-        </div></div>
-    </div>
-</div>
 
-@if (inv.TotalItems == 0)
-{
-    <div class="alert alert-light border">A&uacute;n no hay insumos registrados.</div>
-}
-else if (!inv.AlertItems.Any())
-{
-    <div class="alert alert-success">No hay alertas de inventario.</div>
-}
-else
-{
-    <div class="card mb-4">
-        <div class="card-header">Insumos que requieren atenci&oacute;n</div>
-        <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0">
-                <thead>
-                    <tr>
-                        <th>Insumo</th>
-                        <th class="text-end">Stock / M&iacute;nimo</th>
-                        <th>Vence</th>
-                        <th>Estado</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var item in inv.AlertItems)
+    <div class="db-middle-grid">
+        <article class="db-card">
+            <div class="db-card-header">
+                <h2><svg class="db-icon"><use href="#db-chart"></use></svg>Ventas de la semana</h2>
+                @if (Can("Cajero"))
+                {
+                    <a asp-controller="Sales" asp-action="Index" class="db-text-link">Ver ventas →</a>
+                }
+            </div>
+            <div class="db-card-body">
+                @if (ops.WeeklySales is { Count: > 0 })
+                {
+                    <svg id="dbSalesChart" class="db-chart" viewBox="0 0 440 240" role="img"
+                         aria-label="Ventas de los últimos siete días" data-points="@JsonSerializer.Serialize(ops.WeeklySales)"></svg>
+                    <ul class="visually-hidden">
+                        @foreach (var point in ops.WeeklySales)
+                        {
+                            <li>@point.Label: RD$ @point.Amount.ToString("N2", culture)</li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <div class="db-empty">
+                        <svg class="db-icon"><use href="#db-chart"></use></svg>
+                        <strong>@(ops.WeeklySales == null ? "Historial no disponible" : "No hay ventas en este período")</strong>
+                        <span>Aquí se mostrará la evolución de ventas.</span>
+                    </div>
+                }
+                <div class="db-sales-summary">
+                    <span>Producto más vendido hoy</span>
+                    <strong>@(sales.TopProductName ?? "Sin ventas registradas")</strong>
+                    <small>@sales.TopProductUnits unidades vendidas</small>
+                </div>
+            </div>
+        </article>
+
+        <article class="db-card">
+            <div class="db-card-header">
+                <h2><svg class="db-icon"><use href="#db-table"></use></svg>Estado de mesas</h2>
+                @if (Can("Mesero"))
+                {
+                    <a asp-controller="Tables" asp-action="Index" class="db-text-link">Ver todas →</a>
+                }
+            </div>
+            <div class="db-card-body">
+                @if (ops.Tables is { Count: > 0 })
+                {
+                    <div class="db-table-legend">
+                        <span><i class="db-dot available"></i> Disponible (@available)</span>
+                        <span><i class="db-dot occupied"></i> Ocupada (@occupied)</span>
+                        <span><i class="db-dot reserved"></i> Reservada (@reserved)</span>
+                        <span><i class="db-dot inactive"></i> Inactiva (@inactive)</span>
+                    </div>
+                    <div class="db-floor">
+                        @foreach (var table in ops.Tables.Take(12))
+                        {
+                            var chairs = Math.Clamp(table.Capacity, 0, 12);
+                            <div class="db-table-item @table.State.ToString().ToLowerInvariant()" tabindex="0"
+                                 aria-label="Mesa @table.Number, @table.Capacity personas, @TableLabel(table.State)">
+                                <div class="db-table-drawing @(table.Capacity <= 4 ? "compact" : "")">
+                                    @for (var i = 0; i < chairs; i++)
+                                    {
+                                        var angle = -90 + i * 360.0 / chairs;
+                                        var radians = angle * Math.PI / 180;
+                                        var x = 50 + 42 * Math.Cos(radians);
+                                        var y = 50 + 42 * Math.Sin(radians);
+                                        <span class="db-chair" style="--x:@(x.ToString(CultureInfo.InvariantCulture))%; --y:@(y.ToString(CultureInfo.InvariantCulture))%; --angle:@(angle.ToString(CultureInfo.InvariantCulture))deg"></span>
+                                    }
+                                    <div class="db-table-top">@table.Number.ToString("00")</div>
+                                </div>
+                                <small>@table.Capacity pers.</small>
+                                <span class="db-table-tooltip">Mesa @table.Number · @TableLabel(table.State)</span>
+                            </div>
+                        }
+                    </div>
+                    <small class="db-floor-note">Distribución ilustrativa · @Math.Min(12, ops.Tables.Count) de @ops.Tables.Count mesas. Máximo 12 asientos dibujados por mesa.</small>
+                }
+                else
+                {
+                    <div class="db-empty">
+                        <svg class="db-icon"><use href="#db-table"></use></svg>
+                        <strong>@(ops.Tables == null ? "Estado de mesas no disponible" : "No hay mesas registradas")</strong>
+                        <span>Aquí se visualizará su estado operativo.</span>
+                    </div>
+                }
+            </div>
+        </article>
+
+        <article class="db-card">
+            <div class="db-card-header">
+                <h2><svg class="db-icon"><use href="#db-box"></use></svg>Alertas de inventario</h2>
+                @if (Can())
+                {
+                    <a asp-controller="Inventory" asp-action="Index" class="db-text-link">Ver inventario →</a>
+                }
+            </div>
+            <div class="db-card-body db-inventory">
+                <div class="db-inv-alert red">
+                    <svg class="db-icon"><use href="#db-warning"></use></svg>
+                    <div><strong>@inv.ExpiredCount insumos vencidos</strong><small>Requieren revisión</small></div>
+                </div>
+                <div class="db-inv-alert amber">
+                    <svg class="db-icon"><use href="#db-calendar"></use></svg>
+                    <div><strong>@inv.NearExpirationCount por vencer</strong><small>Dentro del período de alerta</small></div>
+                </div>
+                <div class="db-inv-alert blue">
+                    <svg class="db-icon"><use href="#db-box"></use></svg>
+                    <div><strong>@inv.LowStockCount con stock bajo</strong><small>En el mínimo o por debajo</small></div>
+                </div>
+                <div class="db-inventory-total"><span>Insumos activos</span><strong>@inv.TotalItems</strong></div>
+            </div>
+        </article>
+    </div>
+
+    <div class="db-bottom-grid">
+        <article class="db-card">
+            <div class="db-card-header"><h2><svg class="db-icon"><use href="#db-grid"></use></svg>Accesos rápidos</h2></div>
+            <div class="db-card-body db-quick-actions">
+                @foreach (var action in quickActions.Where(a => a.Visible))
+                {
+                    <a asp-controller="@action.Controller" asp-action="@action.Action" class="db-quick db-tone-@action.Tone">
+                        <svg class="db-icon"><use href="@($"#db-{action.Icon}")"></use></svg>@action.Label
+                    </a>
+                }
+            </div>
+        </article>
+        <article class="db-card">
+            <div class="db-card-header">
+                <h2><svg class="db-icon"><use href="#db-calendar"></use></svg>Reservas de hoy</h2>
+                @if (Can("Mesero"))
+                {
+                    <a asp-controller="Reservations" asp-action="Index" class="db-text-link">Ver reservas →</a>
+                }
+            </div>
+            <div class="db-card-body">
+                @if (CanSeeDetails("Mesero") && ops.Reservations is { Count: > 0 })
+                {
+                    @foreach (var reservation in ops.Reservations.OrderBy(r => r.StartTime).Take(4))
                     {
-                        <tr>
-                            <td>@item.Name</td>
-                            <td class="text-end">@item.CurrentStock.ToString("0.##") / @item.MinimumStock.ToString("0.##")</td>
-                            <td>@(item.ExpirationDate?.ToString("dd/MM/yyyy") ?? "-")</td>
-                            <td>
-                                @if (item.IsExpired) { <span class="badge bg-danger">Vencido</span> }
-                                @if (item.IsNearExpiration) { <span class="badge bg-warning text-dark">Por vencer</span> }
-                                @if (item.IsLowStock) { <span class="badge bg-warning text-dark">Stock bajo</span> }
-                            </td>
-                        </tr>
+                        <div class="db-list-item">
+                            <span class="db-time">@reservation.StartTime.ToString("hh:mm tt", culture)</span>
+                            <div class="db-list-content"><strong>@reservation.CustomerName</strong><small>@reservation.Guests personas</small></div>
+                            <span class="db-status @StatusClass(reservation.Status)">@reservation.Status</span>
+                        </div>
                     }
-                </tbody>
-            </table>
-        </div>
+                }
+                else
+                {
+                    <div class="db-empty">
+                        <svg class="db-icon"><use href="#db-calendar"></use></svg>
+                        <strong>@(!CanSeeDetails("Mesero") ? "Información restringida" : ops.Reservations == null ? "Reservas no disponibles" : "No hay reservas para hoy")</strong>
+                    </div>
+                }
+            </div>
+        </article>
+        <article class="db-card">
+            <div class="db-card-header">
+                <h2><svg class="db-icon"><use href="#db-orders"></use></svg>Pedidos recientes</h2>
+                @if (Can("Mesero", "Cajero"))
+                {
+                    <a asp-controller="Orders" asp-action="Index" class="db-text-link">Ver todos →</a>
+                }
+            </div>
+            <div class="db-card-body">
+                @if (CanSeeDetails("Mesero", "Cajero") && ops.RecentOrders is { Count: > 0 })
+                {
+                    @foreach (var order in ops.RecentOrders.Take(4))
+                    {
+                        <div class="db-list-item">
+                            <div class="db-list-icon"><svg class="db-icon"><use href="#db-orders"></use></svg></div>
+                            <div class="db-list-content"><strong>#P-@order.Id</strong><small>@order.TableName · @order.ItemCount artículos</small></div>
+                            <span class="db-status @StatusClass(order.Status)">@order.Status</span>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="db-empty">
+                        <svg class="db-icon"><use href="#db-orders"></use></svg>
+                        <strong>@(!CanSeeDetails("Mesero", "Cajero") ? "Información restringida" : ops.RecentOrders == null ? "Pedidos no disponibles" : "No hay pedidos recientes")</strong>
+                    </div>
+                }
+            </div>
+        </article>
     </div>
-}
 
-<h2 class="h5 mb-3">Ventas de hoy</h2>
-@if (sales.TodayUnits == 0)
-{
-    <div class="alert alert-light border mb-4">
-        A&uacute;n no hay ventas registradas hoy.
-        <a asp-controller="Sales" asp-action="Create">Registrar una venta</a>
-    </div>
-}
-else
-{
-    <div class="row g-3 mb-3">
-        <div class="col-md-4">
-            <div class="card h-100"><div class="card-body">
-                <div class="text-muted small">Unidades vendidas</div>
-                <div class="display-6">@sales.TodayUnits</div>
-            </div></div>
-        </div>
-        <div class="col-md-4">
-            <div class="card h-100"><div class="card-body">
-                <div class="text-muted small">Productos distintos</div>
-                <div class="display-6">@sales.TodayProductsCount</div>
-            </div></div>
-        </div>
-        <div class="col-md-4">
-            <div class="card h-100"><div class="card-body">
-                <div class="text-muted small">M&aacute;s vendido</div>
-                <div class="fs-4">@sales.TopProductName</div>
-                <div class="text-muted small">@sales.TopProductUnits unidades</div>
-            </div></div>
-        </div>
-    </div>
-    <a asp-controller="Sales" asp-action="Index" asp-route-date="@DateTime.Today.ToString("yyyy-MM-dd")" class="btn btn-sm btn-outline-primary mb-4">Ver ventas de hoy</a>
-}
-
-<h2 class="h5 mb-3">Otros m&oacute;dulos</h2>
-<div class="row g-3">
-    <div class="col-md-6">
-        <div class="card h-100"><div class="card-body">
-            <div class="text-muted small">Reservas</div>
-            <div class="text-muted">Sin datos: m&oacute;dulo pendiente de integraci&oacute;n.</div>
-        </div></div>
-    </div>
-    <div class="col-md-6">
-        <div class="card h-100"><div class="card-body">
-            <div class="text-muted small">Mesas</div>
-            <div class="text-muted">Sin datos: m&oacute;dulo pendiente de integraci&oacute;n.</div>
-        </div></div>
-    </div>
-</div>
+    <article class="db-card db-alert-table-card">
+        <div class="db-card-header"><h2><svg class="db-icon"><use href="#db-warning"></use></svg>Insumos que requieren atención</h2></div>
+        @if (inv.AlertItems.Any())
+        {
+            <div class="table-responsive">
+                <table class="db-alert-table">
+                    <thead><tr><th>Insumo</th><th>Stock actual</th><th>Stock mínimo</th><th>Vencimiento</th><th>Estado</th></tr></thead>
+                    <tbody>
+                        @foreach (var item in inv.AlertItems)
+                        {
+                            <tr>
+                                <td><strong>@item.Name</strong></td>
+                                <td>@item.CurrentStock.ToString("0.##", culture)</td>
+                                <td>@item.MinimumStock.ToString("0.##", culture)</td>
+                                <td>@(item.ExpirationDate?.ToString("dd/MM/yyyy") ?? "—")</td>
+                                <td>
+                                    @if (item.IsExpired) { <span class="db-status red">Vencido</span> }
+                                    @if (item.IsNearExpiration && !item.IsExpired) { <span class="db-status amber">Por vencer</span> }
+                                    @if (item.IsLowStock) { <span class="db-status amber">Stock bajo</span> }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="db-empty">@(inv.TotalItems == 0 ? "No hay insumos registrados." : "No hay alertas de inventario.")</div>
+        }
+    </article>
+    <div class="db-update"><svg class="db-icon"><use href="#db-clock"></use></svg>Actualizado: @Model.GeneratedAt.ToString("dd/MM/yyyy HH:mm")</div>
+</section>
