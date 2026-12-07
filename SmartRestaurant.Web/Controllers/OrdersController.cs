@@ -1,10 +1,12 @@
 using FluentValidation;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using SmartRestaurant.Application.DTOs.Orders;
 using SmartRestaurant.Application.DTOs.Products;
 using SmartRestaurant.Application.Interfaces;
 using SmartRestaurant.Application.Interfaces.Services;
+using SmartRestaurant.Application.Security;
 using SmartRestaurant.Application.Services;
 using SmartRestaurant.Domain.Enums;
 using SmartRestaurant.Web.ViewModels;
@@ -12,6 +14,7 @@ using SmartRestaurant.Web.ViewModels;
 
 namespace SmartRestaurant.Web.Controllers;
 
+[Authorize(Roles = AppRoles.Operativos)]
 public class OrdersController : Controller
 {
     private readonly IOrderService _orderService;

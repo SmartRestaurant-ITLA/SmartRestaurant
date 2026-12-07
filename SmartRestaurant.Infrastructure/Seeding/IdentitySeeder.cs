@@ -16,27 +16,58 @@ public static class IdentitySeeder
         var userRepository = scope.ServiceProvider.GetRequiredService<IUserRepository>();
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher<User>>();
 
-        var email = configuration["SeedAdmin:Email"];
-        var password = configuration["SeedAdmin:Password"];
-        var fullName = configuration["SeedAdmin:FullName"] ?? "Administrador";
+        // Administrador
+        await EnsureUserAsync(
+            userRepository,
+            hasher,
+            configuration["SeedAdmin:Email"],
+            configuration["SeedAdmin:FullName"] ?? "Administrador",
+            AppRoles.Administrador,
+            configuration["SeedAdmin:Password"],
+            ct);
 
+        // Usuarios de prueba, uno por rol
+        var testPassword = configuration["SeedUsers:Password"];
+        foreach (var role in AppRoles.All.Where(role => role != AppRoles.Administrador))
+        {
+            await EnsureUserAsync(
+                userRepository,
+                hasher,
+                configuration[$"SeedUsers:{role}"],
+                $"Usuario {role}",
+                role,
+                testPassword,
+                ct);
+        }
+    }
+
+    private static async Task EnsureUserAsync(
+        IUserRepository userRepository,
+        IPasswordHasher<User> hasher,
+        string? email,
+        string fullName,
+        string role,
+        string? password,
+        CancellationToken ct)
+    {
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
         {
             return;
         }
 
-        if (await userRepository.AnyAsync(ct))
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        if (await userRepository.GetByEmailAsync(normalizedEmail, ct) is not null)
         {
             return;
         }
 
-        var admin = new User(email, fullName, AppRoles.Administrador, "pendiente");
-        admin.ChangePasswordHash(hasher.HashPassword(admin, password));
+        var user = new User(normalizedEmail, fullName, role, "pendiente");
+        user.ChangePasswordHash(hasher.HashPassword(user, password));
 
         var now = DateTime.UtcNow;
-        admin.CreatedAt = now;
-        admin.UpdatedAt = now;
+        user.CreatedAt = now;
+        user.UpdatedAt = now;
 
-        await userRepository.AddAsync(admin, ct);
+        await userRepository.AddAsync(user, ct);
     }
 }

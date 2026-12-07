@@ -1,6 +1,8 @@
 
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using SmartRestaurant.Application.Security;
 using SmartRestaurant.Application.Services;
 using SmartRestaurant.Domain.Entities;
 using SmartRestaurant.Domain.Enums;
@@ -8,6 +10,7 @@ using SmartRestaurant.Web.ViewModels;
 
 namespace SmartRestaurant.Web.Controllers
 {
+    [Authorize(Roles = AppRoles.AdminGerenteMesero)]
     public class ReservationsController : Controller
     {
         private readonly ReservationService _reservationService;

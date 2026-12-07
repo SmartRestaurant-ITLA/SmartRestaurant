@@ -1,11 +1,14 @@
 using FluentValidation;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SmartRestaurant.Application.DTOs.Tables;
 using SmartRestaurant.Application.Interfaces.Services;
+using SmartRestaurant.Application.Security;
 using SmartRestaurant.Web.ViewModels;
 
 namespace SmartRestaurant.Web.Controllers;
 
+[Authorize(Roles = AppRoles.AdminGerenteMesero)]
 public class TablesController : Controller
 {
     private readonly ITableService _tableService;
