@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using System.Globalization;
+using Microsoft.AspNetCore.Mvc;
+using SmartRestaurant.Application.DTOs.Billing;
 using SmartRestaurant.Application.DTOs.Tables;
 using SmartRestaurant.Application.Interfaces;
 using SmartRestaurant.Application.Interfaces.Services;
@@ -11,22 +13,27 @@ namespace SmartRestaurant.Web.Controllers;
 public class DashboardController : Controller
 {
     private const int RecentOrdersCount = 4;
+    private const int SalesDays = 7;
+    private static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("es-DO");
 
     private readonly IDashboardService _dashboardService;
     private readonly ITableAvailabilityService _tableAvailabilityService;
     private readonly ReservationService _reservationService;
     private readonly IOrderService _orderService;
+    private readonly IInvoiceService _invoiceService;
 
     public DashboardController(
         IDashboardService dashboardService,
         ITableAvailabilityService tableAvailabilityService,
         ReservationService reservationService,
-        IOrderService orderService)
+        IOrderService orderService,
+        IInvoiceService invoiceService)
     {
         _dashboardService = dashboardService;
         _tableAvailabilityService = tableAvailabilityService;
         _reservationService = reservationService;
         _orderService = orderService;
+        _invoiceService = invoiceService;
     }
 
     // GET /Dashboard
@@ -47,6 +54,9 @@ public class DashboardController : Controller
         var tables = await GetTablesAsync(ct);
         var todayReservations = GetTodayReservations();
         var orders = await _orderService.GetAllAsync(ct);
+        var invoices = (await _invoiceService.GetAllAsync(ct))
+            .Where(i => i.Status != InvoiceStatus.Cancelled)
+            .ToList();
 
         var operations = new DashboardOperationsViewModel
         {
@@ -58,7 +68,9 @@ public class DashboardController : Controller
                 .OrderByDescending(o => o.CreatedAt)
                 .Take(RecentOrdersCount)
                 .Select(o => new DashboardOrderItem(o.Id, $"Mesa {o.TableNumber}", o.DetailCount, ToOrderLabel(o.Status)))
-                .ToList()
+                .ToList(),
+            TodayRevenue = invoices.Where(i => i.IssuedAt.Date == DateTime.Today).Sum(i => i.Total),
+            WeeklySales = GetWeeklySales(invoices)
         };
         ViewData["Operations"] = operations;
 
@@ -113,4 +125,17 @@ public class DashboardController : Controller
         OrderStatus.Served => "Servido",
         _ => "Cancelado"
     };
+
+    // Ventas: total facturado por día en los últimos 7 días (sin facturas canceladas).
+    private static IReadOnlyList<DashboardSalesPoint> GetWeeklySales(IReadOnlyList<InvoiceDto> invoices)
+    {
+        var firstDay = DateTime.Today.AddDays(-(SalesDays - 1));
+
+        return Enumerable.Range(0, SalesDays)
+            .Select(offset => firstDay.AddDays(offset))
+            .Select(day => new DashboardSalesPoint(
+                day.ToString("ddd d", Culture),
+                invoices.Where(i => i.IssuedAt.Date == day).Sum(i => i.Total)))
+            .ToList();
+    }
 }
