@@ -1,4 +1,5 @@
-﻿<!DOCTYPE html>
+﻿@using SmartRestaurant.Application.Security
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
@@ -20,24 +21,52 @@
                 </button>
                 <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
                     <ul class="navbar-nav flex-grow-1">
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            @if (User.IsInRole(AppRoles.Administrador) || User.IsInRole(AppRoles.Gerente))
+                            {
+                                <li class="nav-item"><a class="nav-link text-dark" asp-area="" asp-controller="Dashboard" asp-action="Index">Dashboard</a></li>
+                                <li class="nav-item"><a class="nav-link text-dark" asp-area="" asp-controller="Sales" asp-action="Index">Ventas</a></li>
+                                <li class="nav-item"><a class="nav-link text-dark" asp-area="" asp-controller="Products" asp-action="Index">Productos</a></li>
+                                <li class="nav-item"><a class="nav-link text-dark" asp-area="" asp-controller="Categories" asp-action="Index">Categorías</a></li>
+                            }
 
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Login" asp-action="Index">Login</a>
-                        </li>
-                        
-                        <li class="nav-item"><a class="nav-link text-dark" asp-area="" asp-controller="Dashboard" asp-action="Index">Dashboard</a></li>
-                        <li class="nav-item"><a class="nav-link text-dark" asp-area="" asp-controller="Inventory" asp-action="Index">Inventario</a></li>
-                        <li class="nav-item"><a class="nav-link text-dark" asp-area="" asp-controller="Sales" asp-action="Index">Ventas</a></li>
-                        <li class="nav-item"><a class="nav-link text-dark" asp-area="" asp-controller="Orders" asp-action="Index">Pedidos</a></li>
-                        <li class="nav-item"><a class="nav-link text-dark" asp-area="" asp-controller="Products" asp-action="Index">Productos</a></li>
-                        <li class="nav-item"><a class="nav-link text-dark" asp-area="" asp-controller="Tables" asp-action="Index">Mesas</a></li>
-                        <li>
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Reservations" asp-action="Index">Reservas</a>
-                        </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Categories" asp-action="Index">Categorías</a>
-                        </li>
-                       
+                            @if (User.IsInRole(AppRoles.Administrador) || User.IsInRole(AppRoles.Gerente) || User.IsInRole(AppRoles.Cocina))
+                            {
+                                <li class="nav-item"><a class="nav-link text-dark" asp-area="" asp-controller="Inventory" asp-action="Index">Inventario</a></li>
+                            }
+
+                            @if (User.IsInRole(AppRoles.Administrador) || User.IsInRole(AppRoles.Gerente) || User.IsInRole(AppRoles.Mesero) || User.IsInRole(AppRoles.Cocina))
+                            {
+                                <li class="nav-item"><a class="nav-link text-dark" asp-area="" asp-controller="Orders" asp-action="Index">Pedidos</a></li>
+                            }
+
+                            @if (User.IsInRole(AppRoles.Administrador) || User.IsInRole(AppRoles.Gerente) || User.IsInRole(AppRoles.Mesero))
+                            {
+                                <li class="nav-item"><a class="nav-link text-dark" asp-area="" asp-controller="Tables" asp-action="Index">Mesas</a></li>
+                                <li class="nav-item"><a class="nav-link text-dark" asp-area="" asp-controller="Reservations" asp-action="Index">Reservas</a></li>
+                            }
+                        }
+                    </ul>
+
+                    <ul class="navbar-nav">
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            <li class="nav-item">
+                                <span class="nav-link text-muted">@User.Identity.Name</span>
+                            </li>
+                            <li class="nav-item">
+                                <form asp-area="" asp-controller="Login" asp-action="Logout" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-link nav-link text-dark">Cerrar sesión</button>
+                                </form>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link text-dark" asp-area="" asp-controller="Login" asp-action="Index">Iniciar sesión</a>
+                            </li>
+                        }
                     </ul>
                 </div>
             </div>
