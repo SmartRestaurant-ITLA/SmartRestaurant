@@ -1163,3 +1163,110 @@
         stroke-dashoffset: 0;
     }
 }
+
+/* =========================================
+   SMARTRESTAURANT - GLOBAL APPLICATION LAYOUT
+========================================= */
+
+body.db-body {
+    margin: 0;
+    min-height: 100vh;
+}
+
+.db-workspace {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-width: 0;
+}
+
+.db-main {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    margin: 0 auto;
+}
+
+.db-dashboard-main {
+    max-width: 1800px;
+}
+
+.db-module-main {
+    max-width: 1700px;
+    padding: 30px 28px;
+    font-size: 14px;
+}
+
+.db-module-main > .container,
+.db-module-main > .container-fluid {
+    width: 100%;
+}
+
+.db-topbar {
+    flex-shrink: 0;
+}
+
+.db-footer {
+    margin-top: auto;
+    flex-shrink: 0;
+}
+
+.db-footer a {
+    color: #7486a1;
+    text-decoration: none;
+}
+
+.db-footer a:hover {
+    color: var(--db-blue);
+    text-decoration: underline;
+}
+
+/* Navegación activa */
+
+.db-nav-link[aria-current="page"] {
+    color: #ffffff;
+}
+
+.db-nav-link:focus-visible {
+    outline: 2px solid #1268e8;
+    outline-offset: 3px;
+}
+
+/* Pantallas de autenticación */
+
+.db-auth-body {
+    min-height: 100vh;
+    background: #f3f7fc;
+}
+
+.db-auth-main {
+    width: 100%;
+    min-height: 100vh;
+    padding: 30px 15px;
+}
+
+/* Adaptación de módulos */
+
+@media (max-width: 950px) {
+
+    .db-module-main {
+        padding: 22px 18px;
+    }
+
+}
+
+@media (max-width: 650px) {
+
+    .db-module-main {
+        padding: 18px 12px;
+    }
+
+    .db-topbar-right {
+        min-width: 0;
+    }
+
+    .db-profile {
+        flex-wrap: wrap;
+    }
+
+}

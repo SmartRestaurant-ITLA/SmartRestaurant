@@ -5,7 +5,7 @@
 
 @{
     ViewData["Title"] = "Dashboard de Operaciones";
-    Layout = "~/Views/Dashboard/_DashboardLayout.cshtml";
+    Layout = "~/Views/Shared/_Layout.cshtml";
     var inv = Model.Inventory;
     var sales = Model.Sales;
     var ops = ViewData["Operations"] as DashboardOperationsViewModel
