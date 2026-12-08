@@ -1,5 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using SmartRestaurant.Application.DTOs.Tables;
 using SmartRestaurant.Application.Interfaces;
+using SmartRestaurant.Application.Interfaces.Services;
 using SmartRestaurant.Web.Models;
 
 namespace SmartRestaurant.Web.Controllers;
@@ -7,10 +9,14 @@ namespace SmartRestaurant.Web.Controllers;
 public class DashboardController : Controller
 {
     private readonly IDashboardService _dashboardService;
+    private readonly ITableAvailabilityService _tableAvailabilityService;
 
-    public DashboardController(IDashboardService dashboardService)
+    public DashboardController(
+        IDashboardService dashboardService,
+        ITableAvailabilityService tableAvailabilityService)
     {
         _dashboardService = dashboardService;
+        _tableAvailabilityService = tableAvailabilityService;
     }
 
     // GET /Dashboard
@@ -26,6 +32,32 @@ public class DashboardController : Controller
             GeneratedAt = DateTime.Now
         };
 
+        // Datos operativos que la vista lee en ViewData["Operations"].
+        var operations = new DashboardOperationsViewModel
+        {
+            Tables = await GetTablesAsync(ct)
+        };
+        ViewData["Operations"] = operations;
+
         return View(model);
     }
+
+    // Mesas: estado actual de cada una (disponible, reservada, ocupada o inactiva).
+    private async Task<IReadOnlyList<DashboardTableItem>> GetTablesAsync(CancellationToken ct)
+    {
+        var tables = await _tableAvailabilityService.GetOperationalStatusesAsync(DateTime.Now, ct);
+
+        return tables
+            .OrderBy(t => t.Number)
+            .Select(t => new DashboardTableItem(t.Id, t.Number, t.Capacity, ToDashboardState(t.State)))
+            .ToList();
+    }
+
+    private static DashboardTableState ToDashboardState(TableOperationalState state) => state switch
+    {
+        TableOperationalState.Occupied => DashboardTableState.Occupied,
+        TableOperationalState.Reserved => DashboardTableState.Reserved,
+        TableOperationalState.Inactive => DashboardTableState.Inactive,
+        _ => DashboardTableState.Available
+    };
 }
