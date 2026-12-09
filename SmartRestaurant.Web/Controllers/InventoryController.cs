@@ -1,12 +1,15 @@
 ﻿using FluentValidation;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using SmartRestaurant.Application.DTOs.Inventory;
 using SmartRestaurant.Application.Interfaces.Services;
+using SmartRestaurant.Application.Security;
 using SmartRestaurant.Domain.Enums;
 using SmartRestaurant.Domain.Exceptions;
 
 namespace SmartRestaurant.Web.Controllers;
 
+[Authorize(Roles = AppRoles.AdminGerenteCocina)]
 public class InventoryController : Controller
 {
     private readonly IInventoryService _inventoryService;

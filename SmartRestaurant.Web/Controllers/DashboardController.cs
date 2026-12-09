@@ -1,9 +1,12 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using SmartRestaurant.Application.Interfaces;
+using SmartRestaurant.Application.Security;
 using SmartRestaurant.Web.Models;
 
 namespace SmartRestaurant.Web.Controllers;
 
+[Authorize(Roles = AppRoles.AdministradorOGerente)]
 public class DashboardController : Controller
 {
     private readonly IDashboardService _dashboardService;

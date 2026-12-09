@@ -5,7 +5,7 @@ namespace SmartRestaurant.Web.ViewModels;
 public class LoginViewModel
 {
     [Required(ErrorMessage = "El correo electrónico es obligatorio.")]
-    [EmailAddress(ErrorMessage = "Escribe un correo electrónico válido.")]
+    [EmailAddress(ErrorMessage = "Ingresa un correo electrónico válido.")]
     [Display(Name = "Correo electrónico")]
     public string Email { get; set; } = string.Empty;
 
@@ -17,6 +17,5 @@ public class LoginViewModel
     [Display(Name = "Recordarme")]
     public bool RememberMe { get; set; }
 
-    // Página a la que volver después de iniciar sesión (opcional)
     public string? ReturnUrl { get; set; }
 }

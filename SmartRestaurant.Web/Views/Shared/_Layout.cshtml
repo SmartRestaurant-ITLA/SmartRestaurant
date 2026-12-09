@@ -1,3 +1,5 @@
+@using SmartRestaurant.Application.Security
+@using SmartRestaurant.Application.Security
 @{
     var authenticated = User.Identity?.IsAuthenticated == true;
 
@@ -16,37 +18,20 @@
 
     bool Can(params string[] roles) =>
         !authenticated ||
-        User.IsInRole("Administrador") ||
+        User.IsInRole(AppRoles.Administrador) ||
         roles.Any(role => User.IsInRole(role));
 
     var modules = new[]
     {
-        (Controller: "Home", Label: "Inicio",
-            Icon: "home", Visible: true),
-
-        (Controller: "Reservations", Label: "Reservas",
-            Icon: "calendar", Visible: Can("Mesero")),
-
-        (Controller: "Tables", Label: "Mesas",
-            Icon: "table", Visible: Can("Mesero")),
-
-        (Controller: "Orders", Label: "Pedidos",
-            Icon: "orders", Visible: Can("Mesero", "Cajero")),
-
-        (Controller: "Inventory", Label: "Inventario",
-            Icon: "box", Visible: Can()),
-
-        (Controller: "Sales", Label: "Ventas",
-            Icon: "chart", Visible: Can("Cajero")),
-
-        (Controller: "Invoice", Label: "Facturación",
-            Icon: "invoice", Visible: true),
-
-        (Controller: "Products", Label: "Productos",
-            Icon: "layers", Visible: Can()),
-
-        (Controller: "Categories", Label: "Categorías",
-            Icon: "grid", Visible: Can())
+        (Controller: "Home", Label: "Inicio", Icon: "home", Visible: true),
+        (Controller: "Reservations", Label: "Reservas", Icon: "calendar", Visible: Can(AppRoles.Mesero, AppRoles.Gerente)),
+        (Controller: "Tables", Label: "Mesas", Icon: "table", Visible: Can(AppRoles.Mesero, AppRoles.Gerente)),
+        (Controller: "Orders", Label: "Pedidos", Icon: "orders", Visible: Can(AppRoles.Mesero, AppRoles.Cocina, AppRoles.Gerente)),
+        (Controller: "Inventory", Label: "Inventario", Icon: "box", Visible: Can(AppRoles.Cocina, AppRoles.Gerente)),
+        (Controller: "Sales", Label: "Ventas", Icon: "chart", Visible: Can(AppRoles.Gerente)),
+        (Controller: "Invoice", Label: "Facturación", Icon: "invoice", Visible: true),
+        (Controller: "Products", Label: "Productos", Icon: "layers", Visible: Can(AppRoles.Gerente)),
+        (Controller: "Categories", Label: "Categorías", Icon: "grid", Visible: Can(AppRoles.Gerente))
     };
 }
 

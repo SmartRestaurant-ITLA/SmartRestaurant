@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using SmartRestaurant.Domain.Entities;
 using System.Reflection;
 
@@ -23,6 +24,8 @@ namespace SmartRestaurant.Infrastructure.Contexts
         public DbSet<OrderDetail> OrderDetails => Set<OrderDetail>();
 
         public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
+
+        public DbSet<User> Users => Set<User>();
 
         public DbSet<Invoice> Invoices => Set<Invoice>();
 
