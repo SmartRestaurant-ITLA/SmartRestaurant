@@ -18,8 +18,10 @@ namespace SmartRestaurant.Application
             // Ejemplo: services.AddTransient<IReservationService, ReservationService>();
             services.AddScoped<ReservationService>();
             services.AddScoped<IInventoryService, InventoryService>();
+            services.AddScoped<IInventoryMovementService, InventoryMovementService>();
             services.AddScoped<IDashboardService, DashboardService>();
             services.AddScoped<IDailySaleService, DailySaleService>();
+            services.AddScoped<IInvoiceService, InvoiceService>();
             services.AddScoped<IProductService, ProductService>();
             services.AddScoped<IOrderService, OrderService>();
             services.AddScoped<ITableService, TableService>();
