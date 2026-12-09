@@ -11,11 +11,19 @@ public class InventoryController : Controller
 {
     private readonly IInventoryService _inventoryService;
     private readonly IInventoryMovementService _movementService;
+    private readonly IProductIngredientService _ingredientService;
+    private readonly IProductService _productService;
 
-    public InventoryController(IInventoryService inventoryService, IInventoryMovementService movementService)
+    public InventoryController(
+        IInventoryService inventoryService,
+        IInventoryMovementService movementService,
+        IProductIngredientService ingredientService,
+        IProductService productService)
     {
         _inventoryService = inventoryService;
         _movementService = movementService;
+        _ingredientService = ingredientService;
+        _productService = productService;   // solo se usa para leer la lista de productos
     }
 
     // LISTAR: GET /Inventory?search=pollo
@@ -172,6 +180,80 @@ public class InventoryController : Controller
 
         var movements = await _movementService.GetHistoryAsync(inventoryItemId, type, from, to, ct);
         return View(movements);
+    }
+
+    // INSUMOS POR PRODUCTO (receta): GET /Inventory/Recipes?productId=3
+    // Sin productId muestra solo el selector de producto.
+    [HttpGet]
+    public async Task<IActionResult> Recipes(int? productId, CancellationToken ct)
+    {
+        var products = await _productService.GetAllAsync(true, ct);
+        ViewData["Products"] = products;
+        ViewData["Items"] = await _inventoryService.GetAllAsync(null, false, ct);
+
+        var selected = productId.HasValue ? products.FirstOrDefault(p => p.Id == productId.Value) : null;
+        ViewData["Product"] = selected;
+
+        ViewData["Ingredients"] = selected is null
+            ? new List<ProductIngredientDto>()
+            : await _ingredientService.GetByProductAsync(selected.Id, ct);
+
+        return View(new AddProductIngredientDto { ProductId = selected?.Id ?? 0 });
+    }
+
+    // AGREGAR INSUMO A LA RECETA: POST /Inventory/AddIngredient
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddIngredient(AddProductIngredientDto model, CancellationToken ct)
+    {
+        try
+        {
+            await _ingredientService.AddAsync(model, ct);
+            TempData["Success"] = "Insumo agregado a la receta.";
+        }
+        catch (ValidationException ex)
+        {
+            TempData["Error"] = string.Join(" ", ex.Errors.Select(e => e.ErrorMessage));
+        }
+        catch (DomainException ex)
+        {
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Recipes), new { productId = model.ProductId });
+    }
+
+    // CAMBIAR CANTIDAD DE UN INSUMO DE LA RECETA: POST /Inventory/UpdateIngredient
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateIngredient(int id, int productId, decimal quantity, CancellationToken ct)
+    {
+        try
+        {
+            var updated = await _ingredientService.UpdateQuantityAsync(id, quantity, ct);
+            TempData[updated ? "Success" : "Error"] = updated
+                ? "Cantidad actualizada."
+                : "Ese insumo ya no está en la receta.";
+        }
+        catch (DomainException ex)
+        {
+            TempData["Error"] = ex.Message;
+        }
+
+        return RedirectToAction(nameof(Recipes), new { productId });
+    }
+
+    // QUITAR INSUMO DE LA RECETA: POST /Inventory/RemoveIngredient
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemoveIngredient(int id, int productId, CancellationToken ct)
+    {
+        var removed = await _ingredientService.RemoveAsync(id, ct);
+        TempData[removed ? "Success" : "Error"] = removed
+            ? "Insumo quitado de la receta."
+            : "Ese insumo ya no está en la receta.";
+
+        return RedirectToAction(nameof(Recipes), new { productId });
     }
 
     // Insumos activos para el selector del formulario de movimiento

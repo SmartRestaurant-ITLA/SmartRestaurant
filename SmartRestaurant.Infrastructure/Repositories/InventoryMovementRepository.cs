@@ -31,6 +31,20 @@ public class InventoryMovementRepository : IInventoryMovementRepository
         await _context.SaveChangesAsync(ct);
     }
 
+    // GUARDAR VARIOS MOVIMIENTOS + STOCK DE VARIOS INSUMOS (una sola transacción)
+    public async Task RegisterManyAsync(IReadOnlyCollection<InventoryItem> items, IReadOnlyCollection<InventoryMovement> movements, CancellationToken ct = default)
+    {
+        foreach (var item in items)
+        {
+            if (_context.Entry(item).State == EntityState.Detached)
+                _context.Set<InventoryItem>().Update(item);
+        }
+
+        _movements.AddRange(movements);
+
+        await _context.SaveChangesAsync(ct);
+    }
+
     // HISTORIAL (con filtros opcionales)
     public async Task<IReadOnlyList<InventoryMovement>> GetHistoryAsync(
         int? inventoryItemId,

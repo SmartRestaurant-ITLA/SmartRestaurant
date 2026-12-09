@@ -19,6 +19,8 @@ namespace SmartRestaurant.Application
             services.AddScoped<ReservationService>();
             services.AddScoped<IInventoryService, InventoryService>();
             services.AddScoped<IInventoryMovementService, InventoryMovementService>();
+            services.AddScoped<IProductIngredientService, ProductIngredientService>();
+            services.AddScoped<IInventoryConsumptionService, InventoryConsumptionService>();
             services.AddScoped<IDashboardService, DashboardService>();
             services.AddScoped<IDailySaleService, DailySaleService>();
             services.AddScoped<IInvoiceService, InvoiceService>();

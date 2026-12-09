@@ -87,20 +87,20 @@ public class InventoryServiceTests
     // ---------- EDITAR ----------
 
     [Fact]
-    public async Task Editar_ActualizaLosDatos()
+    public async Task Editar_ActualizaLosDatos_SinCambiarElStock()
     {
         var id = await _service.CreateAsync(NewItem());
+        var stockOriginal = (await _service.GetByIdAsync(id))!.CurrentStock;
         var edit = await _service.GetForEditAsync(id);
-        edit!.CurrentStock = 5;
+        edit!.CurrentStock = 5;   // se ignora: el stock solo cambia con entradas y salidas
         edit.UnitCost = 35;
 
         var updated = await _service.UpdateAsync(edit);
 
         var saved = await _service.GetByIdAsync(id);
         Assert.True(updated);
-        Assert.Equal(5, saved!.CurrentStock);
+        Assert.Equal(stockOriginal, saved!.CurrentStock);
         Assert.Equal(35, saved.UnitCost);
-        Assert.True(saved.IsLowStock);   // 5 está por debajo del mínimo de 10
     }
 
     [Fact]
